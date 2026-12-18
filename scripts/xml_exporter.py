@@ -118,21 +118,20 @@ class XMLExporter:
                     yield pd.DataFrame(workouts).reindex(columns=self.WORKOUT_COLUMNS)
                     workouts = []
                 workout: dict[str, Any] = elem.attrib.copy()
-
-                for stat in elem:
-                    if stat.tag != "WorkoutStatistics":
-                        continue
-                    statistic = stat.attrib.copy()
-                    self.update_record("stat", statistic)
-                    workout_stats.append(statistic)
-                    if len(workout_stats) >= self.chunk_size:
-                        yield pd.DataFrame(workout_stats).reindex(
-                            columns=self.WORKOUT_STATS_COLUMNS,
-                        )
-                        workout_stats = []
-
                 self.update_record("workout", workout)
                 workouts.append(workout)
+
+            # A "start" event can come before the element's children are parsed, so a
+            # Workout's WorkoutStatistics are read from their own start events instead.
+            elif elem.tag == "WorkoutStatistics" and event == "start":
+                if len(workout_stats) >= self.chunk_size:
+                    yield pd.DataFrame(workout_stats).reindex(
+                        columns=self.WORKOUT_STATS_COLUMNS,
+                    )
+                    workout_stats = []
+                statistic: dict[str, Any] = elem.attrib.copy()
+                self.update_record("stat", statistic)
+                workout_stats.append(statistic)
 
             elem.clear()
 
